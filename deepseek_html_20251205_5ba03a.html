@@ -1,0 +1,673 @@
+// Add to server.js
+
+// ============================================
+// VIDEO CALL FEATURES
+// ============================================
+
+const videoCalls = new Map(); // Store active calls
+
+// WebRTC signaling endpoints
+app.post('/api/calls/start', protect, async (req, res, next) => {
+  try {
+    const { receiverId, type, groupId } = req.body;
+    
+    const callId = uuidv4();
+    const call = {
+      id: callId,
+      caller: req.user.id,
+      receiver: receiverId,
+      groupId: groupId || null,
+      type: type || 'video',
+      participants: [req.user.id],
+      status: 'ringing',
+      startedAt: Date.now(),
+      offer: null,
+      candidates: []
+    };
+    
+    videoCalls.set(callId, call);
+    
+    // Notify receiver
+    const receiver = await User.findById(receiverId);
+    if (receiver && receiver.socketId) {
+      io.to(receiver.socketId).emit('incoming_call', {
+        callId,
+        caller: {
+          id: req.user.id,
+          name: req.user.name,
+          avatar: req.user.avatar
+        },
+        type,
+        groupId
+      });
+    }
+    
+    // Schedule call timeout
+    setTimeout(() => {
+      const currentCall = videoCalls.get(callId);
+      if (currentCall && currentCall.status === 'ringing') {
+        videoCalls.delete(callId);
+        io.to(receiver.socketId).emit('call_ended', {
+          callId,
+          reason: 'timeout'
+        });
+      }
+    }, 30000); // 30 second timeout
+    
+    res.json({
+      success: true,
+      callId,
+      message: 'Call initiated'
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Accept call
+app.post('/api/calls/:callId/accept', protect, async (req, res, next) => {
+  try {
+    const { callId } = req.params;
+    const call = videoCalls.get(callId);
+    
+    if (!call) {
+      return res.status(404).json({
+        success: false,
+        message: 'Call not found'
+      });
+    }
+    
+    if (call.receiver !== req.user.id && !call.groupId) {
+      return res.status(403).json({
+        success: false,
+        message: 'Not authorized'
+      });
+    }
+    
+    call.status = 'active';
+    call.answeredAt = Date.now();
+    call.participants.push(req.user.id);
+    
+    // Notify all participants
+    call.participants.forEach(async participantId => {
+      const participant = await User.findById(participantId);
+      if (participant && participant.socketId) {
+        io.to(participant.socketId).emit('call_accepted', {
+          callId,
+          participant: req.user.id
+        });
+      }
+    });
+    
+    res.json({
+      success: true,
+      message: 'Call accepted'
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Reject call
+app.post('/api/calls/:callId/reject', protect, async (req, res, next) => {
+  try {
+    const { callId } = req.params;
+    const call = videoCalls.get(callId);
+    
+    if (!call) {
+      return res.status(404).json({
+        success: false,
+        message: 'Call not found'
+      });
+    }
+    
+    call.status = 'rejected';
+    call.endedAt = Date.now();
+    
+    // Notify caller
+    const caller = await User.findById(call.caller);
+    if (caller && caller.socketId) {
+      io.to(caller.socketId).emit('call_rejected', {
+        callId,
+        by: req.user.id
+      });
+    }
+    
+    videoCalls.delete(callId);
+    
+    res.json({
+      success: true,
+      message: 'Call rejected'
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// End call
+app.post('/api/calls/:callId/end', protect, async (req, res, next) => {
+  try {
+    const { callId } = req.params;
+    const call = videoCalls.get(callId);
+    
+    if (!call) {
+      return res.status(404).json({
+        success: false,
+        message: 'Call not found'
+      });
+    }
+    
+    call.status = 'ended';
+    call.endedAt = Date.now();
+    
+    // Notify all participants
+    call.participants.forEach(async participantId => {
+      const participant = await User.findById(participantId);
+      if (participant && participant.socketId) {
+        io.to(participant.socketId).emit('call_ended', {
+          callId,
+          endedBy: req.user.id
+        });
+      }
+    });
+    
+    // Store call record if duration > 0
+    if (call.answeredAt) {
+      const duration = Date.now() - call.answeredAt;
+      await CallRecord.create({
+        callId,
+        participants: call.participants,
+        type: call.type,
+        groupId: call.groupId,
+        duration,
+        startedAt: call.startedAt,
+        endedAt: call.endedAt
+      });
+    }
+    
+    videoCalls.delete(callId);
+    
+    res.json({
+      success: true,
+      message: 'Call ended'
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// WebRTC signaling
+app.post('/api/calls/:callId/signal', protect, async (req, res, next) => {
+  try {
+    const { callId } = req.params;
+    const { type, data, target } = req.body;
+    const call = videoCalls.get(callId);
+    
+    if (!call) {
+      return res.status(404).json({
+        success: false,
+        message: 'Call not found'
+      });
+    }
+    
+    // Store offer/answer
+    if (type === 'offer') {
+      call.offer = data;
+    }
+    
+    // Forward signal to target user
+    if (target) {
+      const targetUser = await User.findById(target);
+      if (targetUser && targetUser.socketId) {
+        io.to(targetUser.socketId).emit('call_signal', {
+          callId,
+          type,
+          data,
+          from: req.user.id
+        });
+      }
+    }
+    
+    res.json({
+      success: true,
+      message: 'Signal forwarded'
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ICE candidate exchange
+app.post('/api/calls/:callId/candidate', protect, async (req, res, next) => {
+  try {
+    const { callId } = req.params;
+    const { candidate, target } = req.body;
+    const call = videoCalls.get(callId);
+    
+    if (!call) {
+      return res.status(404).json({
+        success: false,
+        message: 'Call not found'
+      });
+    }
+    
+    // Store candidate
+    call.candidates.push(candidate);
+    
+    // Forward to target user
+    if (target) {
+      const targetUser = await User.findById(target);
+      if (targetUser && targetUser.socketId) {
+        io.to(targetUser.socketId).emit('call_candidate', {
+          callId,
+          candidate,
+          from: req.user.id
+        });
+      }
+    }
+    
+    res.json({
+      success: true,
+      message: 'Candidate forwarded'
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Get active calls
+app.get('/api/calls/active', protect, async (req, res, next) => {
+  try {
+    const userCalls = [];
+    
+    for (const [callId, call] of videoCalls.entries()) {
+      if (call.participants.includes(req.user.id)) {
+        userCalls.push({
+          callId,
+          ...call
+        });
+      }
+    }
+    
+    res.json({
+      success: true,
+      calls: userCalls
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Call Record Schema
+const callRecordSchema = new mongoose.Schema({
+  callId: {
+    type: String,
+    required: true
+  },
+  participants: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User'
+  }],
+  type: {
+    type: String,
+    enum: ['video', 'audio'],
+    required: true
+  },
+  groupId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Group'
+  },
+  duration: {
+    type: Number, // in milliseconds
+    required: true
+  },
+  startedAt: {
+    type: Date,
+    required: true
+  },
+  endedAt: {
+    type: Date,
+    required: true
+  },
+  recordingUrl: String
+}, {
+  timestamps: true
+});
+
+const CallRecord = mongoose.model('CallRecord', callRecordSchema);// Add to server.js
+
+// ============================================
+// VIDEO CALL FEATURES
+// ============================================
+
+const videoCalls = new Map(); // Store active calls
+
+// WebRTC signaling endpoints
+app.post('/api/calls/start', protect, async (req, res, next) => {
+  try {
+    const { receiverId, type, groupId } = req.body;
+    
+    const callId = uuidv4();
+    const call = {
+      id: callId,
+      caller: req.user.id,
+      receiver: receiverId,
+      groupId: groupId || null,
+      type: type || 'video',
+      participants: [req.user.id],
+      status: 'ringing',
+      startedAt: Date.now(),
+      offer: null,
+      candidates: []
+    };
+    
+    videoCalls.set(callId, call);
+    
+    // Notify receiver
+    const receiver = await User.findById(receiverId);
+    if (receiver && receiver.socketId) {
+      io.to(receiver.socketId).emit('incoming_call', {
+        callId,
+        caller: {
+          id: req.user.id,
+          name: req.user.name,
+          avatar: req.user.avatar
+        },
+        type,
+        groupId
+      });
+    }
+    
+    // Schedule call timeout
+    setTimeout(() => {
+      const currentCall = videoCalls.get(callId);
+      if (currentCall && currentCall.status === 'ringing') {
+        videoCalls.delete(callId);
+        io.to(receiver.socketId).emit('call_ended', {
+          callId,
+          reason: 'timeout'
+        });
+      }
+    }, 30000); // 30 second timeout
+    
+    res.json({
+      success: true,
+      callId,
+      message: 'Call initiated'
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Accept call
+app.post('/api/calls/:callId/accept', protect, async (req, res, next) => {
+  try {
+    const { callId } = req.params;
+    const call = videoCalls.get(callId);
+    
+    if (!call) {
+      return res.status(404).json({
+        success: false,
+        message: 'Call not found'
+      });
+    }
+    
+    if (call.receiver !== req.user.id && !call.groupId) {
+      return res.status(403).json({
+        success: false,
+        message: 'Not authorized'
+      });
+    }
+    
+    call.status = 'active';
+    call.answeredAt = Date.now();
+    call.participants.push(req.user.id);
+    
+    // Notify all participants
+    call.participants.forEach(async participantId => {
+      const participant = await User.findById(participantId);
+      if (participant && participant.socketId) {
+        io.to(participant.socketId).emit('call_accepted', {
+          callId,
+          participant: req.user.id
+        });
+      }
+    });
+    
+    res.json({
+      success: true,
+      message: 'Call accepted'
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Reject call
+app.post('/api/calls/:callId/reject', protect, async (req, res, next) => {
+  try {
+    const { callId } = req.params;
+    const call = videoCalls.get(callId);
+    
+    if (!call) {
+      return res.status(404).json({
+        success: false,
+        message: 'Call not found'
+      });
+    }
+    
+    call.status = 'rejected';
+    call.endedAt = Date.now();
+    
+    // Notify caller
+    const caller = await User.findById(call.caller);
+    if (caller && caller.socketId) {
+      io.to(caller.socketId).emit('call_rejected', {
+        callId,
+        by: req.user.id
+      });
+    }
+    
+    videoCalls.delete(callId);
+    
+    res.json({
+      success: true,
+      message: 'Call rejected'
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// End call
+app.post('/api/calls/:callId/end', protect, async (req, res, next) => {
+  try {
+    const { callId } = req.params;
+    const call = videoCalls.get(callId);
+    
+    if (!call) {
+      return res.status(404).json({
+        success: false,
+        message: 'Call not found'
+      });
+    }
+    
+    call.status = 'ended';
+    call.endedAt = Date.now();
+    
+    // Notify all participants
+    call.participants.forEach(async participantId => {
+      const participant = await User.findById(participantId);
+      if (participant && participant.socketId) {
+        io.to(participant.socketId).emit('call_ended', {
+          callId,
+          endedBy: req.user.id
+        });
+      }
+    });
+    
+    // Store call record if duration > 0
+    if (call.answeredAt) {
+      const duration = Date.now() - call.answeredAt;
+      await CallRecord.create({
+        callId,
+        participants: call.participants,
+        type: call.type,
+        groupId: call.groupId,
+        duration,
+        startedAt: call.startedAt,
+        endedAt: call.endedAt
+      });
+    }
+    
+    videoCalls.delete(callId);
+    
+    res.json({
+      success: true,
+      message: 'Call ended'
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// WebRTC signaling
+app.post('/api/calls/:callId/signal', protect, async (req, res, next) => {
+  try {
+    const { callId } = req.params;
+    const { type, data, target } = req.body;
+    const call = videoCalls.get(callId);
+    
+    if (!call) {
+      return res.status(404).json({
+        success: false,
+        message: 'Call not found'
+      });
+    }
+    
+    // Store offer/answer
+    if (type === 'offer') {
+      call.offer = data;
+    }
+    
+    // Forward signal to target user
+    if (target) {
+      const targetUser = await User.findById(target);
+      if (targetUser && targetUser.socketId) {
+        io.to(targetUser.socketId).emit('call_signal', {
+          callId,
+          type,
+          data,
+          from: req.user.id
+        });
+      }
+    }
+    
+    res.json({
+      success: true,
+      message: 'Signal forwarded'
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ICE candidate exchange
+app.post('/api/calls/:callId/candidate', protect, async (req, res, next) => {
+  try {
+    const { callId } = req.params;
+    const { candidate, target } = req.body;
+    const call = videoCalls.get(callId);
+    
+    if (!call) {
+      return res.status(404).json({
+        success: false,
+        message: 'Call not found'
+      });
+    }
+    
+    // Store candidate
+    call.candidates.push(candidate);
+    
+    // Forward to target user
+    if (target) {
+      const targetUser = await User.findById(target);
+      if (targetUser && targetUser.socketId) {
+        io.to(targetUser.socketId).emit('call_candidate', {
+          callId,
+          candidate,
+          from: req.user.id
+        });
+      }
+    }
+    
+    res.json({
+      success: true,
+      message: 'Candidate forwarded'
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Get active calls
+app.get('/api/calls/active', protect, async (req, res, next) => {
+  try {
+    const userCalls = [];
+    
+    for (const [callId, call] of videoCalls.entries()) {
+      if (call.participants.includes(req.user.id)) {
+        userCalls.push({
+          callId,
+          ...call
+        });
+      }
+    }
+    
+    res.json({
+      success: true,
+      calls: userCalls
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Call Record Schema
+const callRecordSchema = new mongoose.Schema({
+  callId: {
+    type: String,
+    required: true
+  },
+  participants: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User'
+  }],
+  type: {
+    type: String,
+    enum: ['video', 'audio'],
+    required: true
+  },
+  groupId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Group'
+  },
+  duration: {
+    type: Number, // in milliseconds
+    required: true
+  },
+  startedAt: {
+    type: Date,
+    required: true
+  },
+  endedAt: {
+    type: Date,
+    required: true
+  },
+  recordingUrl: String
+}, {
+  timestamps: true
+});
+
+const CallRecord = mongoose.model('CallRecord', callRecordSchema);

@@ -1,0 +1,1650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Group Manager | CAT CHAT 2025</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --primary-light: #818cf8;
+            --secondary: #8b5cf6;
+            --success: #10b981;
+            --info: #0ea5e9;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --dark: #1e293b;
+            --darker: #0f172a;
+            --light: #f8fafc;
+            --gray-50: #f9fafb;
+            --gray-100: #f3f4f6;
+            --gray-200: #e5e7eb;
+            --gray-300: #d1d5db;
+            --gray-400: #9ca3af;
+            --gray-500: #6b7280;
+            --gray-600: #4b5563;
+            --gray-700: #374151;
+            --gradient-primary: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+            --gradient-dark: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+            --gradient-success: linear-gradient(135deg, #10b981 0%, #34d399 100%);
+            --gradient-warning: linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%);
+            --gradient-danger: linear-gradient(135deg, #ef4444 0%, #f87171 100%);
+            --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            --shadow-md: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            --shadow-lg: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            --shadow-xl: 0 25px 50px -12px rgba(99, 102, 241, 0.25);
+            --shadow-primary: 0 10px 30px rgba(99, 102, 241, 0.3);
+            --border-radius-sm: 8px;
+            --border-radius: 16px;
+            --border-radius-lg: 24px;
+            --border-radius-xl: 32px;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
+            color: var(--dark);
+            min-height: 100vh;
+            line-height: 1.6;
+        }
+
+        /* Header */
+        .header {
+            background: var(--darker);
+            padding: 24px 0;
+            box-shadow: var(--shadow-lg);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .header-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 0 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            text-decoration: none;
+        }
+
+        .logo-icon {
+            width: 48px;
+            height: 48px;
+            background: var(--gradient-primary);
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 24px;
+            box-shadow: var(--shadow-primary);
+            transition: all 0.3s;
+        }
+
+        .logo-icon:hover {
+            transform: scale(1.05) rotate(5deg);
+            box-shadow: 0 15px 35px rgba(99, 102, 241, 0.4);
+        }
+
+        .logo-text {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1.8rem;
+            font-weight: 700;
+            background: var(--gradient-primary);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .nav-actions {
+            display: flex;
+            gap: 16px;
+            align-items: center;
+        }
+
+        .nav-btn {
+            padding: 12px 24px;
+            border-radius: var(--border-radius);
+            border: none;
+            font-family: 'Inter', sans-serif;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-decoration: none;
+        }
+
+        .nav-btn.primary {
+            background: var(--gradient-primary);
+            color: white;
+            box-shadow: var(--shadow-primary);
+        }
+
+        .nav-btn.secondary {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .nav-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        /* Main Container */
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 40px 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 40px;
+        }
+
+        /* Hero Section */
+        .hero-section {
+            text-align: center;
+            padding: 60px 20px;
+            background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+            border-radius: var(--border-radius-xl);
+            box-shadow: var(--shadow-lg);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .hero-section::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: var(--gradient-primary);
+        }
+
+        .hero-title {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 3.5rem;
+            font-weight: 700;
+            margin-bottom: 20px;
+            background: var(--gradient-primary);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            line-height: 1.2;
+        }
+
+        .hero-subtitle {
+            font-size: 1.25rem;
+            color: var(--gray-600);
+            max-width: 600px;
+            margin: 0 auto 40px;
+        }
+
+        .hero-stats {
+            display: flex;
+            justify-content: center;
+            gap: 40px;
+            margin-top: 40px;
+            flex-wrap: wrap;
+        }
+
+        .stat-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .stat-number {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 2.5rem;
+            font-weight: 700;
+            background: var(--gradient-primary);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .stat-label {
+            color: var(--gray-600);
+            font-weight: 500;
+        }
+
+        /* Content Layout */
+        .content-layout {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 32px;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .sidebar-card {
+            background: white;
+            border-radius: var(--border-radius-lg);
+            padding: 32px;
+            box-shadow: var(--shadow-md);
+            border: 1px solid var(--gray-200);
+        }
+
+        .sidebar-title {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-bottom: 24px;
+            color: var(--dark);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .sidebar-title i {
+            color: var(--primary);
+        }
+
+        .filter-section {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .filter-btn {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 16px;
+            border: none;
+            background: var(--gray-50);
+            border-radius: var(--border-radius);
+            font-family: 'Inter', sans-serif;
+            font-weight: 500;
+            color: var(--gray-700);
+            cursor: pointer;
+            transition: all 0.3s;
+            text-align: left;
+            width: 100%;
+        }
+
+        .filter-btn:hover {
+            background: var(--primary-light);
+            color: white;
+            transform: translateX(4px);
+        }
+
+        .filter-btn.active {
+            background: var(--gradient-primary);
+            color: white;
+            box-shadow: var(--shadow-primary);
+        }
+
+        .filter-count {
+            margin-left: auto;
+            background: rgba(255, 255, 255, 0.2);
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.875rem;
+        }
+
+        .quick-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .action-btn {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 16px;
+            border: none;
+            background: white;
+            border-radius: var(--border-radius);
+            font-family: 'Inter', sans-serif;
+            font-weight: 500;
+            color: var(--gray-700);
+            cursor: pointer;
+            transition: all 0.3s;
+            text-align: left;
+            border: 2px solid var(--gray-200);
+        }
+
+        .action-btn:hover {
+            border-color: var(--primary);
+            transform: translateY(-2px);
+            box-shadow: var(--shadow);
+        }
+
+        /* Main Content */
+        .main-content {
+            display: flex;
+            flex-direction: column;
+            gap: 32px;
+        }
+
+        /* Create Group Card */
+        .create-group-card {
+            background: white;
+            border-radius: var(--border-radius-lg);
+            padding: 40px;
+            box-shadow: var(--shadow-xl);
+            border: 1px solid var(--gray-200);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .create-group-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: var(--gradient-success);
+        }
+
+        .create-title {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 8px;
+            color: var(--dark);
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .create-subtitle {
+            color: var(--gray-600);
+            margin-bottom: 32px;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+            margin-bottom: 32px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .form-label {
+            font-weight: 600;
+            color: var(--dark);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .form-label i {
+            color: var(--primary);
+        }
+
+        .form-control, .form-select, .form-textarea {
+            padding: 16px;
+            border: 2px solid var(--gray-300);
+            border-radius: var(--border-radius);
+            font-family: 'Inter', sans-serif;
+            font-size: 1rem;
+            transition: all 0.3s;
+            background: white;
+            color: var(--dark);
+        }
+
+        .form-control:focus, .form-select:focus, .form-textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+        }
+
+        .form-textarea {
+            resize: vertical;
+            min-height: 120px;
+        }
+
+        .form-select {
+            cursor: pointer;
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%236b7280'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 16px center;
+            background-size: 20px;
+        }
+
+        .form-full {
+            grid-column: 1 / -1;
+        }
+
+        .members-selector {
+            border: 2px solid var(--gray-300);
+            border-radius: var(--border-radius);
+            padding: 16px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .member-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px;
+            border-radius: var(--border-radius-sm);
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .member-item:hover {
+            background: var(--gray-100);
+        }
+
+        .member-item.selected {
+            background: rgba(99, 102, 241, 0.1);
+            border: 1px solid var(--primary);
+        }
+
+        .member-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            background: var(--gradient-primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 600;
+        }
+
+        .member-name {
+            font-weight: 500;
+            color: var(--dark);
+        }
+
+        .member-status {
+            margin-left: auto;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--success);
+            border: 2px solid white;
+        }
+
+        .form-actions {
+            display: flex;
+            gap: 16px;
+            margin-top: 32px;
+        }
+
+        .btn {
+            padding: 18px 32px;
+            border-radius: var(--border-radius);
+            border: none;
+            font-family: 'Inter', sans-serif;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+            transition: left 0.7s;
+        }
+
+        .btn:hover::before {
+            left: 100%;
+        }
+
+        .btn-primary {
+            background: var(--gradient-primary);
+            color: white;
+            box-shadow: var(--shadow-primary);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 20px 40px rgba(99, 102, 241, 0.4);
+        }
+
+        .btn-secondary {
+            background: white;
+            color: var(--dark);
+            border: 2px solid var(--gray-300);
+        }
+
+        .btn-secondary:hover {
+            border-color: var(--primary);
+            transform: translateY(-3px);
+            box-shadow: var(--shadow);
+        }
+
+        /* Groups List Section */
+        .groups-section {
+            background: white;
+            border-radius: var(--border-radius-lg);
+            padding: 40px;
+            box-shadow: var(--shadow-lg);
+            border: 1px solid var(--gray-200);
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 32px;
+        }
+
+        .section-title {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: var(--dark);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .section-title i {
+            color: var(--primary);
+        }
+
+        .search-box {
+            position: relative;
+            width: 300px;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 16px 24px 16px 48px;
+            border: 2px solid var(--gray-300);
+            border-radius: var(--border-radius);
+            font-family: 'Inter', sans-serif;
+            font-size: 1rem;
+            background: white;
+            transition: all 0.3s;
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--gray-500);
+        }
+
+        /* Groups Grid */
+        .groups-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 24px;
+        }
+
+        .group-card {
+            background: white;
+            border-radius: var(--border-radius);
+            padding: 24px;
+            box-shadow: var(--shadow);
+            border: 2px solid transparent;
+            transition: all 0.3s;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .group-card:hover {
+            transform: translateY(-4px);
+            box-shadow: var(--shadow-lg);
+            border-color: var(--primary-light);
+        }
+
+        .group-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: var(--gradient-primary);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .group-card:hover::before {
+            opacity: 1;
+        }
+
+        .group-header {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        .group-avatar {
+            width: 64px;
+            height: 64px;
+            border-radius: 16px;
+            background: var(--gradient-primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 28px;
+            flex-shrink: 0;
+        }
+
+        .group-info {
+            flex: 1;
+        }
+
+        .group-name {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1.3rem;
+            font-weight: 600;
+            margin-bottom: 4px;
+            color: var(--dark);
+        }
+
+        .group-type {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            background: var(--gray-100);
+            border-radius: 20px;
+            font-size: 0.875rem;
+            color: var(--gray-600);
+        }
+
+        .group-description {
+            color: var(--gray-600);
+            margin-bottom: 20px;
+            line-height: 1.5;
+        }
+
+        .group-stats {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid var(--gray-200);
+        }
+
+        .members-count {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--gray-600);
+        }
+
+        .group-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .action-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: var(--border-radius-sm);
+            border: none;
+            background: var(--gray-100);
+            color: var(--gray-600);
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .action-icon:hover {
+            background: var(--primary);
+            color: white;
+            transform: scale(1.1);
+        }
+
+        /* Footer */
+        .footer {
+            background: var(--darker);
+            color: white;
+            padding: 60px 0 40px;
+            margin-top: 60px;
+        }
+
+        .footer-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 0 24px;
+        }
+
+        .footer-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 40px;
+            margin-bottom: 40px;
+        }
+
+        .footer-column h3 {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1.2rem;
+            margin-bottom: 20px;
+            color: white;
+        }
+
+        .footer-links {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .footer-links a {
+            color: var(--gray-400);
+            text-decoration: none;
+            transition: color 0.3s;
+        }
+
+        .footer-links a:hover {
+            color: white;
+        }
+
+        .copyright {
+            text-align: center;
+            padding-top: 40px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            color: var(--gray-400);
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(8px);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: var(--border-radius-xl);
+            box-shadow: var(--shadow-xl);
+            width: 100%;
+            max-width: 500px;
+            max-height: 90vh;
+            overflow-y: auto;
+            animation: slideUp 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        @keyframes slideUp {
+            from { 
+                transform: translateY(40px) scale(0.95); 
+                opacity: 0; 
+            }
+            to { 
+                transform: translateY(0) scale(1); 
+                opacity: 1; 
+            }
+        }
+
+        .modal-header {
+            padding: 32px;
+            background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+            border-bottom: 1px solid var(--gray-100);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: relative;
+        }
+
+        .modal-header::after {
+            content: '';
+            position: absolute;
+            bottom: -1px;
+            left: 32px;
+            right: 32px;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--primary), transparent);
+        }
+
+        .modal-header h3 {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1.8rem;
+            font-weight: 700;
+            background: var(--gradient-primary);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .close-modal {
+            background: var(--gray-100);
+            border: none;
+            font-size: 1.5rem;
+            color: var(--gray-500);
+            cursor: pointer;
+            width: 48px;
+            height: 48px;
+            border-radius: var(--border-radius);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s;
+        }
+
+        .close-modal:hover {
+            background: var(--danger);
+            color: white;
+            transform: rotate(90deg);
+        }
+
+        .modal-body {
+            padding: 32px;
+        }
+
+        /* Responsive */
+        @media (max-width: 1200px) {
+            .content-layout {
+                grid-template-columns: 1fr;
+            }
+            
+            .sidebar {
+                order: 2;
+            }
+            
+            .hero-title {
+                font-size: 2.8rem;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .header-container {
+                flex-direction: column;
+                gap: 20px;
+                text-align: center;
+            }
+            
+            .hero-title {
+                font-size: 2.2rem;
+            }
+            
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .section-header {
+                flex-direction: column;
+                gap: 20px;
+                align-items: stretch;
+            }
+            
+            .search-box {
+                width: 100%;
+            }
+            
+            .groups-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .footer-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            
+            .form-actions {
+                flex-direction: column;
+            }
+            
+            .btn {
+                width: 100%;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .footer-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .hero-stats {
+                flex-direction: column;
+                gap: 20px;
+            }
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 10px;
+            height: 10px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--gray-100);
+            border-radius: 10px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--gradient-primary);
+            border-radius: 10px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--primary-dark);
+        }
+
+        /* Animation */
+        @keyframes pulse {
+            0%, 100% { 
+                box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4);
+            }
+            70% { 
+                box-shadow: 0 0 0 10px rgba(16, 185, 129, 0);
+            }
+        }
+
+        .pulse {
+            animation: pulse 2s infinite;
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="header-container">
+            <a href="#" class="logo">
+                <div class="logo-icon">
+                    <i class="fas fa-cat"></i>
+                </div>
+                <div class="logo-text">CAT CHAT 2025</div>
+            </a>
+            <div class="nav-actions">
+                <a href="#" class="nav-btn secondary">
+                    <i class="fas fa-home"></i> Dashboard
+                </a>
+                <button class="nav-btn primary" id="createGroupBtn">
+                    <i class="fas fa-plus-circle"></i> Create Group
+                </button>
+                <a href="#" class="nav-btn secondary">
+                    <i class="fas fa-user"></i> Profile
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="container">
+        <!-- Hero Section -->
+        <section class="hero-section animate__animated animate__fadeIn">
+            <h1 class="hero-title">Manage Your Groups</h1>
+            <p class="hero-subtitle">Create, organize, and manage groups for your community. Connect with like-minded people and build amazing communities together.</p>
+            <div class="hero-stats">
+                <div class="stat-item">
+                    <div class="stat-number">124</div>
+                    <div class="stat-label">Active Groups</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-number">2,847</div>
+                    <div class="stat-label">Total Members</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-number">89</div>
+                    <div class="stat-label">New This Month</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Content Layout -->
+        <div class="content-layout">
+            <!-- Sidebar -->
+            <aside class="sidebar">
+                <!-- Filters -->
+                <div class="sidebar-card">
+                    <h2 class="sidebar-title">
+                        <i class="fas fa-filter"></i> Filters
+                    </h2>
+                    <div class="filter-section">
+                        <button class="filter-btn active" data-filter="all">
+                            <i class="fas fa-layer-group"></i> All Groups
+                            <span class="filter-count">24</span>
+                        </button>
+                        <button class="filter-btn" data-filter="public">
+                            <i class="fas fa-globe"></i> Public Groups
+                            <span class="filter-count">18</span>
+                        </button>
+                        <button class="filter-btn" data-filter="private">
+                            <i class="fas fa-lock"></i> Private Groups
+                            <span class="filter-count">6</span>
+                        </button>
+                        <button class="filter-btn" data-filter="admin">
+                            <i class="fas fa-crown"></i> You Admin
+                            <span class="filter-count">8</span>
+                        </button>
+                        <button class="filter-btn" data-filter="joined">
+                            <i class="fas fa-user-check"></i> Joined
+                            <span class="filter-count">12</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Quick Actions -->
+                <div class="sidebar-card">
+                    <h2 class="sidebar-title">
+                        <i class="fas fa-bolt"></i> Quick Actions
+                    </h2>
+                    <div class="quick-actions">
+                        <button class="action-btn" id="inviteMembersBtn">
+                            <i class="fas fa-user-plus"></i> Invite Members
+                        </button>
+                        <button class="action-btn" id="exportGroupsBtn">
+                            <i class="fas fa-download"></i> Export List
+                        </button>
+                        <button class="action-btn" id="groupAnalyticsBtn">
+                            <i class="fas fa-chart-line"></i> View Analytics
+                        </button>
+                        <button class="action-btn" id="groupSettingsBtn">
+                            <i class="fas fa-cog"></i> Settings
+                        </button>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Main Content -->
+            <div class="main-content">
+                <!-- Create Group Form -->
+                <section class="create-group-card animate__animated animate__fadeInUp">
+                    <h2 class="create-title">
+                        <i class="fas fa-users"></i> Create New Group
+                    </h2>
+                    <p class="create-subtitle">Start a new community and invite members to join your group</p>
+                    
+                    <form id="groupForm">
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label for="groupName" class="form-label">
+                                    <i class="fas fa-heading"></i> Group Name
+                                </label>
+                                <input type="text" id="groupName" class="form-control" placeholder="Enter group name" required>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="groupType" class="form-label">
+                                    <i class="fas fa-shield-alt"></i> Group Type
+                                </label>
+                                <select id="groupType" class="form-select" required>
+                                    <option value="">Select type</option>
+                                    <option value="public">Public Group</option>
+                                    <option value="private">Private Group</option>
+                                    <option value="announcement">Announcement Group</option>
+                                    <option value="community">Community Group</option>
+                                </select>
+                            </div>
+                            
+                            <div class="form-group form-full">
+                                <label for="groupDescription" class="form-label">
+                                    <i class="fas fa-align-left"></i> Description
+                                </label>
+                                <textarea id="groupDescription" class="form-textarea" placeholder="Describe your group's purpose and goals" required></textarea>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="groupCategory" class="form-label">
+                                    <i class="fas fa-tag"></i> Category
+                                </label>
+                                <select id="groupCategory" class="form-select" required>
+                                    <option value="">Select category</option>
+                                    <option value="technology">Technology</option>
+                                    <option value="education">Education</option>
+                                    <option value="entertainment">Entertainment</option>
+                                    <option value="gaming">Gaming</option>
+                                    <option value="lifestyle">Lifestyle</option>
+                                    <option value="business">Business</option>
+                                    <option value="other">Other</option>
+                                </select>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="groupPrivacy" class="form-label">
+                                    <i class="fas fa-eye"></i> Privacy
+                                </label>
+                                <select id="groupPrivacy" class="form-select" required>
+                                    <option value="open">Open - Anyone can join</option>
+                                    <option value="approval">Approval - Request to join</option>
+                                    <option value="invite">Invite only</option>
+                                </select>
+                            </div>
+                            
+                            <div class="form-group form-full">
+                                <label class="form-label">
+                                    <i class="fas fa-user-friends"></i> Add Members (Select up to 50)
+                                </label>
+                                <div class="members-selector" id="membersSelector">
+                                    <!-- Members will be populated by JavaScript -->
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="form-actions">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-plus-circle"></i> Create Group
+                            </button>
+                            <button type="reset" class="btn btn-secondary">
+                                <i class="fas fa-redo"></i> Reset Form
+                            </button>
+                        </div>
+                    </form>
+                </section>
+
+                <!-- Groups List -->
+                <section class="groups-section">
+                    <div class="section-header">
+                        <h2 class="section-title">
+                            <i class="fas fa-layer-group"></i> Your Groups
+                        </h2>
+                        <div class="search-box">
+                            <i class="fas fa-search search-icon"></i>
+                            <input type="text" class="search-input" placeholder="Search groups...">
+                        </div>
+                    </div>
+                    
+                    <div class="groups-grid" id="groupsGrid">
+                        <!-- Groups will be populated by JavaScript -->
+                    </div>
+                </section>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="footer-container">
+            <div class="footer-grid">
+                <div class="footer-column">
+                    <h3>CAT CHAT 2025</h3>
+                    <p style="color: var(--gray-400); margin-bottom: 20px;">Professional group management platform for modern communities.</p>
+                </div>
+                <div class="footer-column">
+                    <h3>Features</h3>
+                    <ul class="footer-links">
+                        <li><a href="#">Group Creation</a></li>
+                        <li><a href="#">Member Management</a></li>
+                        <li><a href="#">Analytics</a></li>
+                        <li><a href="#">Settings</a></li>
+                    </ul>
+                </div>
+                <div class="footer-column">
+                    <h3>Resources</h3>
+                    <ul class="footer-links">
+                        <li><a href="#">Documentation</a></li>
+                        <li><a href="#">Support</a></li>
+                        <li><a href="#">Community</a></li>
+                        <li><a href="#">API</a></li>
+                    </ul>
+                </div>
+                <div class="footer-column">
+                    <h3>Contact</h3>
+                    <ul class="footer-links">
+                        <li><a href="#">Contact Us</a></li>
+                        <li><a href="#">Twitter</a></li>
+                        <li><a href="#">LinkedIn</a></li>
+                        <li><a href="#">GitHub</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="copyright">
+                &copy; 2025 CAT CHAT. All rights reserved.
+            </div>
+        </div>
+    </footer>
+
+    <!-- Success Modal -->
+    <div class="modal" id="successModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Group Created Successfully!</h3>
+                <button class="close-modal" id="closeSuccessModal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div style="text-align: center; padding: 20px;">
+                    <div style="width: 80px; height: 80px; background: var(--gradient-success); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px;">
+                        <i class="fas fa-check" style="font-size: 40px; color: white;"></i>
+                    </div>
+                    <h3 style="margin-bottom: 10px;">Your group has been created</h3>
+                    <p style="color: var(--gray-600); margin-bottom: 30px;">You can now invite more members and customize your group settings.</p>
+                    <div style="display: flex; gap: 16px;">
+                        <button class="btn btn-primary" id="viewGroupBtn">
+                            <i class="fas fa-eye"></i> View Group
+                        </button>
+                        <button class="btn btn-secondary" id="closeModalBtn">
+                            <i class="fas fa-times"></i> Close
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Sample Data
+        const sampleGroups = [
+            {
+                id: 1,
+                name: "Tech Innovators",
+                description: "Discussing the latest in technology and innovation. Join us to share ideas and collaborate on projects.",
+                type: "public",
+                category: "technology",
+                members: 245,
+                avatar: "fas fa-laptop-code",
+                created: "2024-03-15",
+                admin: true
+            },
+            {
+                id: 2,
+                name: "Book Club",
+                description: "Monthly book discussions and literary analysis. We read one book per month and discuss it together.",
+                type: "private",
+                category: "education",
+                members: 89,
+                avatar: "fas fa-book",
+                created: "2024-02-10",
+                admin: true
+            },
+            {
+                id: 3,
+                name: "Fitness Community",
+                description: "Share workout routines, nutrition tips, and motivate each other to stay fit and healthy.",
+                type: "public",
+                category: "lifestyle",
+                members: 156,
+                avatar: "fas fa-dumbbell",
+                created: "2024-01-22",
+                admin: false
+            },
+            {
+                id: 4,
+                name: "Gaming Enthusiasts",
+                description: "All about video games, from retro classics to the latest releases. Join tournaments and discussions.",
+                type: "community",
+                category: "gaming",
+                members: 312,
+                avatar: "fas fa-gamepad",
+                created: "2024-03-01",
+                admin: true
+            },
+            {
+                id: 5,
+                name: "Startup Founders",
+                description: "Network with fellow entrepreneurs, share experiences, and get advice on building successful startups.",
+                type: "private",
+                category: "business",
+                members: 67,
+                avatar: "fas fa-rocket",
+                created: "2024-02-28",
+                admin: false
+            },
+            {
+                id: 6,
+                name: "Photography Club",
+                description: "Share your photos, get feedback, and learn photography techniques from professionals.",
+                type: "public",
+                category: "lifestyle",
+                members: 124,
+                avatar: "fas fa-camera",
+                created: "2024-01-15",
+                admin: false
+            }
+        ];
+
+        const sampleMembers = [
+            { id: 1, name: "Alex Johnson", status: "online" },
+            { id: 2, name: "Sam Wilson", status: "online" },
+            { id: 3, name: "Taylor Swift", status: "offline" },
+            { id: 4, name: "Jordan Lee", status: "online" },
+            { id: 5, name: "Casey Smith", status: "away" },
+            { id: 6, name: "Morgan Taylor", status: "online" },
+            { id: 7, name: "Riley Brown", status: "offline" },
+            { id: 8, name: "Skyler White", status: "online" }
+        ];
+
+        // DOM Elements
+        const groupForm = document.getElementById('groupForm');
+        const groupsGrid = document.getElementById('groupsGrid');
+        const membersSelector = document.getElementById('membersSelector');
+        const filterButtons = document.querySelectorAll('.filter-btn');
+        const searchInput = document.querySelector('.search-input');
+        const createGroupBtn = document.getElementById('createGroupBtn');
+        const successModal = document.getElementById('successModal');
+        const closeSuccessModal = document.getElementById('closeSuccessModal');
+        const closeModalBtn = document.getElementById('closeModalBtn');
+        const viewGroupBtn = document.getElementById('viewGroupBtn');
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', function() {
+            renderGroups(sampleGroups);
+            renderMembers();
+            setupEventListeners();
+        });
+
+        // Setup Event Listeners
+        function setupEventListeners() {
+            // Form submission
+            groupForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+                createNewGroup();
+            });
+
+            // Filter buttons
+            filterButtons.forEach(btn => {
+                btn.addEventListener('click', function() {
+                    filterButtons.forEach(b => b.classList.remove('active'));
+                    this.classList.add('active');
+                    const filter = this.dataset.filter;
+                    filterGroups(filter);
+                });
+            });
+
+            // Search input
+            searchInput.addEventListener('input', function() {
+                searchGroups(this.value);
+            });
+
+            // Create group button
+            createGroupBtn.addEventListener('click', function() {
+                document.getElementById('groupName').focus();
+            });
+
+            // Modal controls
+            closeSuccessModal.addEventListener('click', () => closeModal());
+            closeModalBtn.addEventListener('click', () => closeModal());
+            viewGroupBtn.addEventListener('click', () => {
+                closeModal();
+                alert('Redirecting to group page...');
+            });
+
+            // Quick action buttons
+            document.getElementById('inviteMembersBtn').addEventListener('click', () => {
+                alert('Invite members feature would open here');
+            });
+
+            document.getElementById('exportGroupsBtn').addEventListener('click', () => {
+                alert('Exporting groups list...');
+            });
+
+            document.getElementById('groupAnalyticsBtn').addEventListener('click', () => {
+                alert('Opening group analytics dashboard...');
+            });
+
+            document.getElementById('groupSettingsBtn').addEventListener('click', () => {
+                alert('Opening group settings...');
+            });
+
+            // Close modal on outside click
+            successModal.addEventListener('click', function(e) {
+                if (e.target === this) closeModal();
+            });
+        }
+
+        // Render Groups
+        function renderGroups(groups) {
+            groupsGrid.innerHTML = '';
+            
+            groups.forEach(group => {
+                const groupCard = document.createElement('div');
+                groupCard.className = 'group-card animate__animated animate__fadeInUp';
+                groupCard.style.animationDelay = `${Math.random() * 0.3}s`;
+                
+                groupCard.innerHTML = `
+                    <div class="group-header">
+                        <div class="group-avatar" style="background: ${getGroupColor(group.category)};">
+                            <i class="${group.avatar}"></i>
+                        </div>
+                        <div class="group-info">
+                            <h3 class="group-name">${group.name}</h3>
+                            <span class="group-type">
+                                <i class="fas fa-${group.type === 'private' ? 'lock' : 'globe'}"></i>
+                                ${group.type.charAt(0).toUpperCase() + group.type.slice(1)}
+                            </span>
+                        </div>
+                    </div>
+                    <p class="group-description">${group.description}</p>
+                    <div class="group-stats">
+                        <div class="members-count">
+                            <i class="fas fa-users"></i>
+                            ${group.members} members
+                        </div>
+                        <div class="group-actions">
+                            <button class="action-icon" title="Edit Group">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button class="action-icon" title="View Members">
+                                <i class="fas fa-user-friends"></i>
+                            </button>
+                            <button class="action-icon" title="Share">
+                                <i class="fas fa-share-alt"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+                
+                groupsGrid.appendChild(groupCard);
+                
+                // Add click event to group card
+                groupCard.addEventListener('click', () => {
+                    alert(`Opening group: ${group.name}`);
+                });
+            });
+        }
+
+        // Render Members Selector
+        function renderMembers() {
+            membersSelector.innerHTML = '';
+            
+            sampleMembers.forEach(member => {
+                const memberItem = document.createElement('div');
+                memberItem.className = 'member-item';
+                memberItem.dataset.id = member.id;
+                
+                const initials = member.name.split(' ').map(n => n[0]).join('');
+                
+                memberItem.innerHTML = `
+                    <div class="member-avatar">
+                        ${initials}
+                    </div>
+                    <span class="member-name">${member.name}</span>
+                    <div class="member-status ${member.status}"></div>
+                `;
+                
+                memberItem.addEventListener('click', function() {
+                    this.classList.toggle('selected');
+                });
+                
+                membersSelector.appendChild(memberItem);
+            });
+        }
+
+        // Create New Group
+        function createNewGroup() {
+            const name = document.getElementById('groupName').value;
+            const type = document.getElementById('groupType').value;
+            const description = document.getElementById('groupDescription').value;
+            const category = document.getElementById('groupCategory').value;
+            const privacy = document.getElementById('groupPrivacy').value;
+            
+            // Get selected members
+            const selectedMembers = Array.from(document.querySelectorAll('.member-item.selected'))
+                .map(item => {
+                    const memberId = item.dataset.id;
+                    const member = sampleMembers.find(m => m.id == memberId);
+                    return member ? member.name : 'Unknown';
+                });
+            
+            // Create new group object
+            const newGroup = {
+                id: sampleGroups.length + 1,
+                name: name,
+                description: description,
+                type: type,
+                category: category,
+                members: selectedMembers.length + 1, // +1 for creator
+                avatar: getGroupIcon(category),
+                created: new Date().toISOString().split('T')[0],
+                admin: true
+            };
+            
+            // Add to sample groups
+            sampleGroups.unshift(newGroup);
+            
+            // Show success modal
+            successModal.classList.add('active');
+            
+            // Reset form
+            groupForm.reset();
+            
+            // Reset selected members
+            document.querySelectorAll('.member-item.selected').forEach(item => {
+                item.classList.remove('selected');
+            });
+            
+            // Update groups list
+            renderGroups(sampleGroups);
+        }
+
+        // Filter Groups
+        function filterGroups(filter) {
+            let filteredGroups;
+            
+            switch(filter) {
+                case 'public':
+                    filteredGroups = sampleGroups.filter(g => g.type === 'public');
+                    break;
+                case 'private':
+                    filteredGroups = sampleGroups.filter(g => g.type === 'private');
+                    break;
+                case 'admin':
+                    filteredGroups = sampleGroups.filter(g => g.admin);
+                    break;
+                case 'joined':
+                    filteredGroups = sampleGroups.filter(g => !g.admin);
+                    break;
+                default:
+                    filteredGroups = sampleGroups;
+            }
+            
+            renderGroups(filteredGroups);
+        }
+
+        // Search Groups
+        function searchGroups(query) {
+            if (!query.trim()) {
+                renderGroups(sampleGroups);
+                return;
+            }
+            
+            const searchTerm = query.toLowerCase();
+            const filtered = sampleGroups.filter(group => 
+                group.name.toLowerCase().includes(searchTerm) ||
+                group.description.toLowerCase().includes(searchTerm) ||
+                group.category.toLowerCase().includes(searchTerm)
+            );
+            
+            renderGroups(filtered);
+        }
+
+        // Get Group Color by Category
+        function getGroupColor(category) {
+            const colors = {
+                technology: 'var(--gradient-primary)',
+                education: 'var(--gradient-success)',
+                entertainment: 'var(--gradient-warning)',
+                gaming: 'var(--gradient-danger)',
+                lifestyle: 'linear-gradient(135deg, #8b5cf6 0%, #a78bfa 100%)',
+                business: 'linear-gradient(135deg, #0ea5e9 0%, #38bdf8 100%)',
+                other: 'linear-gradient(135deg, #6b7280 0%, #9ca3af 100%)'
+            };
+            
+            return colors[category] || colors.other;
+        }
+
+        // Get Group Icon by Category
+        function getGroupIcon(category) {
+            const icons = {
+                technology: 'fas fa-laptop-code',
+                education: 'fas fa-graduation-cap',
+                entertainment: 'fas fa-film',
+                gaming: 'fas fa-gamepad',
+                lifestyle: 'fas fa-heart',
+                business: 'fas fa-briefcase',
+                other: 'fas fa-users'
+            };
+            
+            return icons[category] || icons.other;
+        }
+
+        // Close Modal
+        function closeModal() {
+            successModal.classList.remove('active');
+        }
+    </script>
+</body>
+</html>

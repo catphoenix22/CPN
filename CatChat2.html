@@ -1,0 +1,1660 @@
+// ============================================
+// CAT CHAT 2025 - COMPLETE BACKEND
+// Single File Implementation
+// ============================================
+
+const express = require('express');
+const mongoose = require('mongoose');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const cors = require('cors');
+const helmet = require('helmet');
+const morgan = require('morgan');
+const rateLimit = require('express-rate-limit');
+const http = require('http');
+const socketIO = require('socket.io');
+const multer = require('multer');
+const path = require('path');
+const fs = require('fs');
+const { v4: uuidv4 } = require('uuid');
+
+// Initialize Express App
+const app = express();
+const server = http.createServer(app);
+const io = socketIO(server, {
+  cors: {
+    origin: ['http://localhost:3000', 'http://127.0.0.1:3000', 'http://localhost:5500'],
+    credentials: true
+  }
+});
+
+// Configuration
+const PORT = process.env.PORT || 5000;
+const MONGO_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/cat-chat';
+const JWT_SECRET = process.env.JWT_SECRET || 'cat-chat-2025-secret-key-change-in-production';
+const JWT_EXPIRE = process.env.JWT_EXPIRE || '7d';
+const NODE_ENV = process.env.NODE_ENV || 'development';
+
+// Create uploads directory if it doesn't exist
+const uploadsDir = path.join(__dirname, 'uploads');
+const avatarsDir = path.join(uploadsDir, 'avatars');
+const groupAvatarsDir = path.join(uploadsDir, 'group-avatars');
+
+[uploadsDir, avatarsDir, groupAvatarsDir].forEach(dir => {
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+});
+
+// File Upload Configuration
+const storage = multer.diskStorage({
+  destination: function (req, file, cb) {
+    if (file.fieldname === 'avatar') {
+      cb(null, avatarsDir);
+    } else if (file.fieldname === 'groupAvatar') {
+      cb(null, groupAvatarsDir);
+    } else {
+      cb(null, uploadsDir);
+    }
+  },
+  filename: function (req, file, cb) {
+    const uniqueName = `${Date.now()}-${Math.round(Math.random() * 1E9)}${path.extname(file.originalname)}`;
+    cb(null, uniqueName);
+  }
+});
+
+const upload = multer({
+  storage: storage,
+  limits: {
+    fileSize: 5 * 1024 * 1024 // 5MB limit
+  },
+  fileFilter: (req, file, cb) => {
+    if (file.mimetype.startsWith('image/')) {
+      cb(null, true);
+    } else {
+      cb(new Error('Only image files are allowed!'), false);
+    }
+  }
+});
+
+// Middleware
+app.use(helmet()); // Security headers
+app.use(cors({
+  origin: ['http://localhost:3000', 'http://127.0.0.1:3000', 'http://localhost:5500'],
+  credentials: true
+}));
+app.use(express.json()); // Parse JSON
+app.use(express.urlencoded({ extended: true })); // Parse URL-encoded
+app.use(morgan('dev')); // Logging
+app.use('/uploads', express.static(uploadsDir)); // Static files
+
+// Rate Limiting
+const limiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 100, // Limit each IP to 100 requests per windowMs
+  message: 'Too many requests from this IP, please try again later.'
+});
+app.use('/api/', limiter);
+
+// ============================================
+// DATABASE MODELS
+// ============================================
+
+// User Schema
+const userSchema = new mongoose.Schema({
+  name: {
+    type: String,
+    required: [true, 'Please provide your name'],
+    trim: true,
+    minlength: [2, 'Name must be at least 2 characters'],
+    maxlength: [50, 'Name cannot exceed 50 characters']
+  },
+  username: {
+    type: String,
+    unique: true,
+    lowercase: true,
+    trim: true,
+    minlength: [3, 'Username must be at least 3 characters'],
+    maxlength: [30, 'Username cannot exceed 30 characters'],
+    match: [/^[a-zA-Z0-9_.-]+$/, 'Username can only contain letters, numbers, underscores, dots, and hyphens']
+  },
+  email: {
+    type: String,
+    required: [true, 'Please provide your email'],
+    unique: true,
+    lowercase: true,
+    trim: true,
+    match: [/^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/, 'Please provide a valid email']
+  },
+  phone: {
+    type: String,
+    trim: true
+  },
+  password: {
+    type: String,
+    required: [true, 'Please provide a password'],
+    minlength: [6, 'Password must be at least 6 characters'],
+    select: false
+  },
+  avatar: {
+    type: String,
+    default: 'default-avatar.png'
+  },
+  bio: {
+    type: String,
+    maxlength: [200, 'Bio cannot exceed 200 characters'],
+    default: ''
+  },
+  status: {
+    type: String,
+    enum: ['online', 'away', 'offline', 'busy'],
+    default: 'offline'
+  },
+  lastSeen: {
+    type: Date,
+    default: Date.now
+  },
+  privacy: {
+    type: String,
+    enum: ['public', 'contacts', 'private'],
+    default: 'contacts'
+  },
+  contacts: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User'
+  }],
+  blockedUsers: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User'
+  }],
+  groups: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Group'
+  }],
+  settings: {
+    notifications: {
+      messages: { type: Boolean, default: true },
+      groupMessages: { type: Boolean, default: true },
+      mentions: { type: Boolean, default: true },
+      sounds: { type: Boolean, default: true }
+    },
+    theme: {
+      type: String,
+      enum: ['light', 'dark', 'system'],
+      default: 'light'
+    }
+  },
+  isVerified: {
+    type: Boolean,
+    default: false
+  },
+  refreshToken: String,
+  socketId: String
+}, {
+  timestamps: true
+});
+
+// Hash password before saving
+userSchema.pre('save', async function(next) {
+  if (!this.isModified('password')) return next();
+  const salt = await bcrypt.genSalt(10);
+  this.password = await bcrypt.hash(this.password, salt);
+  next();
+});
+
+// Compare password method
+userSchema.methods.comparePassword = async function(candidatePassword) {
+  return await bcrypt.compare(candidatePassword, this.password);
+};
+
+// Generate JWT token
+userSchema.methods.generateToken = function() {
+  return jwt.sign(
+    { id: this._id, email: this.email },
+    JWT_SECRET,
+    { expiresIn: JWT_EXPIRE }
+  );
+};
+
+const User = mongoose.model('User', userSchema);
+
+// Group Schema
+const groupSchema = new mongoose.Schema({
+  name: {
+    type: String,
+    required: [true, 'Please provide group name'],
+    trim: true,
+    minlength: [2, 'Group name must be at least 2 characters'],
+    maxlength: [100, 'Group name cannot exceed 100 characters']
+  },
+  description: {
+    type: String,
+    maxlength: [500, 'Description cannot exceed 500 characters']
+  },
+  avatar: {
+    type: String,
+    default: 'default-group.png'
+  },
+  type: {
+    type: String,
+    enum: ['public', 'private', 'announcement', 'community'],
+    default: 'public'
+  },
+  category: {
+    type: String,
+    enum: ['general', 'technology', 'gaming', 'education', 'entertainment', 'lifestyle', 'business', 'other'],
+    default: 'general'
+  },
+  privacy: {
+    type: String,
+    enum: ['open', 'approval', 'invite'],
+    default: 'open'
+  },
+  admin: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    required: true
+  },
+  moderators: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User'
+  }],
+  members: [{
+    user: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User'
+    },
+    role: {
+      type: String,
+      enum: ['member', 'moderator'],
+      default: 'member'
+    },
+    joinedAt: {
+      type: Date,
+      default: Date.now
+    }
+  }],
+  pendingRequests: [{
+    user: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User'
+    },
+    requestedAt: {
+      type: Date,
+      default: Date.now
+    },
+    message: String
+  }],
+  bannedUsers: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User'
+  }],
+  settings: {
+    allowInvites: { type: Boolean, default: true },
+    allowMedia: { type: Boolean, default: true },
+    allowPolls: { type: Boolean, default: true },
+    maxMembers: { type: Number, default: 1000 }
+  }
+}, {
+  timestamps: true
+});
+
+const Group = mongoose.model('Group', groupSchema);
+
+// Message Schema
+const messageSchema = new mongoose.Schema({
+  sender: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    required: true
+  },
+  receiver: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User'
+  },
+  group: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Group'
+  },
+  messageType: {
+    type: String,
+    enum: ['text', 'image', 'video', 'file', 'audio', 'location', 'poll'],
+    default: 'text'
+  },
+  content: {
+    type: String,
+    required: [true, 'Message content is required']
+  },
+  mediaUrl: String,
+  fileName: String,
+  fileSize: Number,
+  readBy: [{
+    user: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User'
+    },
+    readAt: {
+      type: Date,
+      default: Date.now
+    }
+  }],
+  reactions: [{
+    user: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User'
+    },
+    emoji: String,
+    reactedAt: {
+      type: Date,
+      default: Date.now
+    }
+  }],
+  repliedTo: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Message'
+  },
+  isDeleted: {
+    type: Boolean,
+    default: false
+  },
+  deletedAt: Date
+}, {
+  timestamps: true
+});
+
+// Index for efficient querying
+messageSchema.index({ sender: 1, receiver: 1, createdAt: -1 });
+messageSchema.index({ group: 1, createdAt: -1 });
+
+const Message = mongoose.model('Message', messageSchema);
+
+// Community Schema
+const communitySchema = new mongoose.Schema({
+  name: {
+    type: String,
+    required: [true, 'Please provide community name'],
+    trim: true,
+    unique: true,
+    minlength: [2, 'Community name must be at least 2 characters'],
+    maxlength: [100, 'Community name cannot exceed 100 characters']
+  },
+  description: {
+    type: String,
+    required: [true, 'Please provide community description'],
+    maxlength: [500, 'Description cannot exceed 500 characters']
+  },
+  avatar: {
+    type: String,
+    default: 'default-community.png'
+  },
+  category: {
+    type: String,
+    enum: ['technology', 'gaming', 'education', 'entertainment', 'lifestyle', 'business', 'other'],
+    default: 'general'
+  },
+  creator: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    required: true
+  },
+  admins: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User'
+  }],
+  members: [{
+    user: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User'
+    },
+    joinedAt: {
+      type: Date,
+      default: Date.now
+    },
+    role: {
+      type: String,
+      enum: ['member', 'moderator', 'admin'],
+      default: 'member'
+    }
+  }],
+  rules: [{
+    type: String,
+    maxlength: [200, 'Rule cannot exceed 200 characters']
+  }],
+  channels: [{
+    name: String,
+    type: {
+      type: String,
+      enum: ['text', 'voice', 'announcement'],
+      default: 'text'
+    },
+    description: String,
+    createdBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User'
+    },
+    createdAt: {
+      type: Date,
+      default: Date.now
+    }
+  }],
+  settings: {
+    isPublic: { type: Boolean, default: true },
+    requireApproval: { type: Boolean, default: false },
+    allowMemberInvites: { type: Boolean, default: true },
+    maxMembers: { type: Number, default: 10000 }
+  }
+}, {
+  timestamps: true
+});
+
+const Community = mongoose.model('Community', communitySchema);
+
+// ============================================
+// MIDDLEWARE FUNCTIONS
+// ============================================
+
+// Authentication Middleware
+const protect = async (req, res, next) => {
+  try {
+    let token;
+    
+    if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
+      token = req.headers.authorization.split(' ')[1];
+    }
+    
+    if (!token) {
+      return res.status(401).json({
+        success: false,
+        message: 'Not authorized to access this route'
+      });
+    }
+    
+    const decoded = jwt.verify(token, JWT_SECRET);
+    req.user = await User.findById(decoded.id).select('-password');
+    
+    if (!req.user) {
+      return res.status(401).json({
+        success: false,
+        message: 'User not found'
+      });
+    }
+    
+    next();
+  } catch (error) {
+    return res.status(401).json({
+      success: false,
+      message: 'Not authorized to access this route'
+    });
+  }
+};
+
+// Error Handler Middleware
+const errorHandler = (err, req, res, next) => {
+  console.error(err.stack);
+  
+  const statusCode = err.statusCode || 500;
+  const message = err.message || 'Internal Server Error';
+  
+  res.status(statusCode).json({
+    success: false,
+    message: message,
+    stack: NODE_ENV === 'development' ? err.stack : undefined
+  });
+};
+
+// ============================================
+// ROUTE HANDLERS
+// ============================================
+
+// Health Check
+app.get('/api/health', (req, res) => {
+  res.json({
+    success: true,
+    message: 'CAT CHAT 2025 API is running',
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime(),
+    environment: NODE_ENV
+  });
+});
+
+// ============================================
+// AUTH ROUTES
+// ============================================
+
+// Register User
+app.post('/api/auth/register', async (req, res, next) => {
+  try {
+    const { name, email, password, username, phone } = req.body;
+    
+    // Check if user exists
+    const existingUser = await User.findOne({ 
+      $or: [{ email }, { username }] 
+    });
+    
+    if (existingUser) {
+      return res.status(400).json({
+        success: false,
+        message: 'User already exists with this email or username'
+      });
+    }
+    
+    // Create user
+    const user = await User.create({
+      name,
+      email,
+      password,
+      username: username || email.split('@')[0],
+      phone
+    });
+    
+    // Generate token
+    const token = user.generateToken();
+    
+    res.status(201).json({
+      success: true,
+      message: 'User registered successfully',
+      token,
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        username: user.username,
+        avatar: user.avatar,
+        status: user.status
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Login User
+app.post('/api/auth/login', async (req, res, next) => {
+  try {
+    const { email, password } = req.body;
+    
+    // Check if user exists
+    const user = await User.findOne({ email }).select('+password');
+    
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid credentials'
+      });
+    }
+    
+    // Check password
+    const isPasswordMatch = await user.comparePassword(password);
+    
+    if (!isPasswordMatch) {
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid credentials'
+      });
+    }
+    
+    // Update status
+    user.status = 'online';
+    user.lastSeen = Date.now();
+    await user.save();
+    
+    // Generate token
+    const token = user.generateToken();
+    
+    res.json({
+      success: true,
+      message: 'Logged in successfully',
+      token,
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        username: user.username,
+        avatar: user.avatar,
+        status: user.status,
+        bio: user.bio,
+        contacts: user.contacts,
+        settings: user.settings
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Get Current User
+app.get('/api/auth/me', protect, async (req, res, next) => {
+  try {
+    res.json({
+      success: true,
+      user: req.user
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ============================================
+// USER ROUTES
+// ============================================
+
+// Get User Profile
+app.get('/api/users/:id', protect, async (req, res, next) => {
+  try {
+    const user = await User.findById(req.params.id)
+      .select('-password -refreshToken')
+      .populate('contacts', 'name username avatar status');
+    
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found'
+      });
+    }
+    
+    res.json({
+      success: true,
+      user
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Update User Profile
+app.put('/api/users/profile', protect, upload.single('avatar'), async (req, res, next) => {
+  try {
+    const updates = req.body;
+    
+    // Remove sensitive fields
+    delete updates.password;
+    delete updates.email;
+    delete updates.role;
+    
+    // Handle avatar upload
+    if (req.file) {
+      updates.avatar = req.file.filename;
+    }
+    
+    const user = await User.findByIdAndUpdate(
+      req.user.id,
+      updates,
+      { new: true, runValidators: true }
+    ).select('-password -refreshToken');
+    
+    res.json({
+      success: true,
+      message: 'Profile updated successfully',
+      user
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Search Users
+app.get('/api/users/search/:query', protect, async (req, res, next) => {
+  try {
+    const query = req.params.query;
+    
+    const users = await User.find({
+      $or: [
+        { name: { $regex: query, $options: 'i' } },
+        { username: { $regex: query, $options: 'i' } },
+        { email: { $regex: query, $options: 'i' } }
+      ],
+      _id: { $ne: req.user._id }
+    })
+    .select('name username avatar status bio')
+    .limit(20);
+    
+    res.json({
+      success: true,
+      users
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Get User Contacts
+app.get('/api/users/contacts', protect, async (req, res, next) => {
+  try {
+    const user = await User.findById(req.user.id)
+      .populate('contacts', 'name username avatar status lastSeen bio');
+    
+    res.json({
+      success: true,
+      contacts: user.contacts
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Add Contact
+app.post('/api/users/contacts/:id', protect, async (req, res, next) => {
+  try {
+    const contactId = req.params.id;
+    
+    // Check if contact exists
+    const contact = await User.findById(contactId);
+    if (!contact) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found'
+      });
+    }
+    
+    // Check if already a contact
+    if (req.user.contacts.includes(contactId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'User is already a contact'
+      });
+    }
+    
+    // Add contact
+    req.user.contacts.push(contactId);
+    await req.user.save();
+    
+    res.json({
+      success: true,
+      message: 'Contact added successfully'
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Remove Contact
+app.delete('/api/users/contacts/:id', protect, async (req, res, next) => {
+  try {
+    req.user.contacts = req.user.contacts.filter(
+      contact => !contact.equals(req.params.id)
+    );
+    
+    await req.user.save();
+    
+    res.json({
+      success: true,
+      message: 'Contact removed successfully'
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ============================================
+// GROUP ROUTES
+// ============================================
+
+// Create Group
+app.post('/api/groups', protect, upload.single('groupAvatar'), async (req, res, next) => {
+  try {
+    const { name, description, type, category, privacy, memberIds } = req.body;
+    
+    // Parse member IDs
+    const members = memberIds ? JSON.parse(memberIds) : [];
+    
+    // Create group
+    const group = await Group.create({
+      name,
+      description,
+      type: type || 'public',
+      category: category || 'general',
+      privacy: privacy || 'open',
+      admin: req.user.id,
+      members: [
+        { user: req.user.id, role: 'admin' },
+        ...members.map(memberId => ({ user: memberId, role: 'member' }))
+      ]
+    });
+    
+    // Handle avatar
+    if (req.file) {
+      group.avatar = req.file.filename;
+      await group.save();
+    }
+    
+    // Add group to user's groups
+    req.user.groups.push(group._id);
+    await req.user.save();
+    
+    res.status(201).json({
+      success: true,
+      message: 'Group created successfully',
+      group
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Get User Groups
+app.get('/api/groups/my-groups', protect, async (req, res, next) => {
+  try {
+    const groups = await Group.find({
+      'members.user': req.user.id
+    })
+    .populate('admin', 'name username avatar')
+    .populate('members.user', 'name username avatar')
+    .sort('-createdAt');
+    
+    res.json({
+      success: true,
+      groups
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Get Group Details
+app.get('/api/groups/:id', protect, async (req, res, next) => {
+  try {
+    const group = await Group.findById(req.params.id)
+      .populate('admin', 'name username avatar')
+      .populate('moderators', 'name username avatar')
+      .populate('members.user', 'name username avatar status')
+      .populate('pendingRequests.user', 'name username avatar');
+    
+    if (!group) {
+      return res.status(404).json({
+        success: false,
+        message: 'Group not found'
+      });
+    }
+    
+    // Check if user is member
+    const isMember = group.members.some(member => 
+      member.user._id.equals(req.user.id)
+    );
+    
+    if (!isMember && group.privacy === 'private') {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied'
+      });
+    }
+    
+    res.json({
+      success: true,
+      group
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Update Group
+app.put('/api/groups/:id', protect, upload.single('groupAvatar'), async (req, res, next) => {
+  try {
+    const group = await Group.findById(req.params.id);
+    
+    if (!group) {
+      return res.status(404).json({
+        success: false,
+        message: 'Group not found'
+      });
+    }
+    
+    // Check if user is admin
+    if (!group.admin.equals(req.user.id) && !group.moderators.includes(req.user.id)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Only admins and moderators can update group'
+      });
+    }
+    
+    // Update group
+    const updates = req.body;
+    
+    // Handle avatar upload
+    if (req.file) {
+      updates.avatar = req.file.filename;
+    }
+    
+    Object.assign(group, updates);
+    await group.save();
+    
+    res.json({
+      success: true,
+      message: 'Group updated successfully',
+      group
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Join Group
+app.post('/api/groups/:id/join', protect, async (req, res, next) => {
+  try {
+    const group = await Group.findById(req.params.id);
+    
+    if (!group) {
+      return res.status(404).json({
+        success: false,
+        message: 'Group not found'
+      });
+    }
+    
+    // Check if already a member
+    const isMember = group.members.some(member => 
+      member.user.equals(req.user.id)
+    );
+    
+    if (isMember) {
+      return res.status(400).json({
+        success: false,
+        message: 'Already a member of this group'
+      });
+    }
+    
+    // Check if banned
+    if (group.bannedUsers.includes(req.user.id)) {
+      return res.status(403).json({
+        success: false,
+        message: 'You are banned from this group'
+      });
+    }
+    
+    // Handle based on privacy
+    if (group.privacy === 'open') {
+      // Direct join
+      group.members.push({ user: req.user.id });
+      await group.save();
+      
+      // Add to user's groups
+      req.user.groups.push(group._id);
+      await req.user.save();
+      
+      return res.json({
+        success: true,
+        message: 'Joined group successfully'
+      });
+    } else if (group.privacy === 'approval') {
+      // Send join request
+      const existingRequest = group.pendingRequests.some(request => 
+        request.user.equals(req.user.id)
+      );
+      
+      if (!existingRequest) {
+        group.pendingRequests.push({ 
+          user: req.user.id,
+          message: req.body.message || ''
+        });
+        await group.save();
+      }
+      
+      return res.json({
+        success: true,
+        message: 'Join request sent'
+      });
+    } else {
+      return res.status(403).json({
+        success: false,
+        message: 'This group is invite only'
+      });
+    }
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Leave Group
+app.post('/api/groups/:id/leave', protect, async (req, res, next) => {
+  try {
+    const group = await Group.findById(req.params.id);
+    
+    if (!group) {
+      return res.status(404).json({
+        success: false,
+        message: 'Group not found'
+      });
+    }
+    
+    // Remove from members
+    group.members = group.members.filter(
+      member => !member.user.equals(req.user.id)
+    );
+    
+    // Remove from moderators if applicable
+    group.moderators = group.moderators.filter(
+      moderator => !moderator.equals(req.user.id)
+    );
+    
+    await group.save();
+    
+    // Remove from user's groups
+    req.user.groups = req.user.groups.filter(
+      groupId => !groupId.equals(group._id)
+    );
+    await req.user.save();
+    
+    res.json({
+      success: true,
+      message: 'Left group successfully'
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ============================================
+// MESSAGE ROUTES
+// ============================================
+
+// Send Message to User
+app.post('/api/messages/user/:userId', protect, async (req, res, next) => {
+  try {
+    const { content, messageType, mediaUrl } = req.body;
+    const receiverId = req.params.userId;
+    
+    // Check if receiver exists
+    const receiver = await User.findById(receiverId);
+    if (!receiver) {
+      return res.status(404).json({
+        success: false,
+        message: 'Receiver not found'
+      });
+    }
+    
+    // Check if blocked
+    if (receiver.blockedUsers.includes(req.user.id)) {
+      return res.status(403).json({
+        success: false,
+        message: 'You are blocked by this user'
+      });
+    }
+    
+    // Create message
+    const message = await Message.create({
+      sender: req.user.id,
+      receiver: receiverId,
+      messageType: messageType || 'text',
+      content,
+      mediaUrl,
+      readBy: [{ user: req.user.id }]
+    });
+    
+    // Populate sender info
+    const populatedMessage = await Message.findById(message._id)
+      .populate('sender', 'name username avatar');
+    
+    // Emit socket event
+    io.to(receiver.socketId).emit('new_message', {
+      message: populatedMessage,
+      sender: {
+        id: req.user.id,
+        name: req.user.name,
+        avatar: req.user.avatar
+      }
+    });
+    
+    res.status(201).json({
+      success: true,
+      message: 'Message sent successfully',
+      data: populatedMessage
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Send Message to Group
+app.post('/api/messages/group/:groupId', protect, async (req, res, next) => {
+  try {
+    const { content, messageType, mediaUrl } = req.body;
+    const groupId = req.params.groupId;
+    
+    // Check if group exists
+    const group = await Group.findById(groupId);
+    if (!group) {
+      return res.status(404).json({
+        success: false,
+        message: 'Group not found'
+      });
+    }
+    
+    // Check if user is member
+    const isMember = group.members.some(member => 
+      member.user.equals(req.user.id)
+    );
+    
+    if (!isMember) {
+      return res.status(403).json({
+        success: false,
+        message: 'You are not a member of this group'
+      });
+    }
+    
+    // Create message
+    const message = await Message.create({
+      sender: req.user.id,
+      group: groupId,
+      messageType: messageType || 'text',
+      content,
+      mediaUrl,
+      readBy: [{ user: req.user.id }]
+    });
+    
+    // Populate sender info
+    const populatedMessage = await Message.findById(message._id)
+      .populate('sender', 'name username avatar');
+    
+    // Get group members for notification
+    const groupMembers = await User.find({
+      '_id': { $in: group.members.map(m => m.user) }
+    });
+    
+    // Emit socket event to all online members
+    groupMembers.forEach(member => {
+      if (member.socketId && !member._id.equals(req.user.id)) {
+        io.to(member.socketId).emit('new_group_message', {
+          groupId,
+          message: populatedMessage,
+          sender: {
+            id: req.user.id,
+            name: req.user.name,
+            avatar: req.user.avatar
+          }
+        });
+      }
+    });
+    
+    res.status(201).json({
+      success: true,
+      message: 'Message sent successfully',
+      data: populatedMessage
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Get Messages with User
+app.get('/api/messages/user/:userId', protect, async (req, res, next) => {
+  try {
+    const userId = req.params.userId;
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 50;
+    const skip = (page - 1) * limit;
+    
+    const messages = await Message.find({
+      $or: [
+        { sender: req.user.id, receiver: userId },
+        { sender: userId, receiver: req.user.id }
+      ]
+    })
+    .populate('sender', 'name username avatar')
+    .populate('receiver', 'name username avatar')
+    .sort('-createdAt')
+    .skip(skip)
+    .limit(limit);
+    
+    // Mark messages as read
+    await Message.updateMany(
+      {
+        sender: userId,
+        receiver: req.user.id,
+        'readBy.user': { $ne: req.user.id }
+      },
+      {
+        $push: { readBy: { user: req.user.id } }
+      }
+    );
+    
+    res.json({
+      success: true,
+      messages: messages.reverse(),
+      page,
+      limit,
+      total: await Message.countDocuments({
+        $or: [
+          { sender: req.user.id, receiver: userId },
+          { sender: userId, receiver: req.user.id }
+        ]
+      })
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Get Group Messages
+app.get('/api/messages/group/:groupId', protect, async (req, res, next) => {
+  try {
+    const groupId = req.params.groupId;
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 50;
+    const skip = (page - 1) * limit;
+    
+    // Check if user is member
+    const group = await Group.findById(groupId);
+    if (!group) {
+      return res.status(404).json({
+        success: false,
+        message: 'Group not found'
+      });
+    }
+    
+    const isMember = group.members.some(member => 
+      member.user.equals(req.user.id)
+    );
+    
+    if (!isMember) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied'
+      });
+    }
+    
+    const messages = await Message.find({ group: groupId })
+      .populate('sender', 'name username avatar')
+      .populate('repliedTo')
+      .sort('-createdAt')
+      .skip(skip)
+      .limit(limit);
+    
+    res.json({
+      success: true,
+      messages: messages.reverse(),
+      page,
+      limit,
+      total: await Message.countDocuments({ group: groupId })
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ============================================
+// COMMUNITY ROUTES
+// ============================================
+
+// Create Community
+app.post('/api/communities', protect, async (req, res, next) => {
+  try {
+    const { name, description, category, rules, isPublic } = req.body;
+    
+    // Check if community exists
+    const existingCommunity = await Community.findOne({ name });
+    if (existingCommunity) {
+      return res.status(400).json({
+        success: false,
+        message: 'Community with this name already exists'
+      });
+    }
+    
+    // Create community
+    const community = await Community.create({
+      name,
+      description,
+      category: category || 'general',
+      creator: req.user.id,
+      admins: [req.user.id],
+      members: [{ user: req.user.id, role: 'admin' }],
+      rules: rules ? rules.split('\n').filter(rule => rule.trim()) : [],
+      settings: {
+        isPublic: isPublic !== 'false',
+        requireApproval: false,
+        allowMemberInvites: true,
+        maxMembers: 10000
+      },
+      channels: [
+        {
+          name: 'general',
+          type: 'text',
+          description: 'General discussion',
+          createdBy: req.user.id
+        }
+      ]
+    });
+    
+    res.status(201).json({
+      success: true,
+      message: 'Community created successfully',
+      community
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Get Communities
+app.get('/api/communities', protect, async (req, res, next) => {
+  try {
+    const { category, search } = req.query;
+    
+    const query = { 'settings.isPublic': true };
+    
+    if (category) {
+      query.category = category;
+    }
+    
+    if (search) {
+      query.name = { $regex: search, $options: 'i' };
+    }
+    
+    const communities = await Community.find(query)
+      .populate('creator', 'name username avatar')
+      .sort('-createdAt')
+      .limit(20);
+    
+    res.json({
+      success: true,
+      communities
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Join Community
+app.post('/api/communities/:id/join', protect, async (req, res, next) => {
+  try {
+    const community = await Community.findById(req.params.id);
+    
+    if (!community) {
+      return res.status(404).json({
+        success: false,
+        message: 'Community not found'
+      });
+    }
+    
+    // Check if already a member
+    const isMember = community.members.some(member => 
+      member.user.equals(req.user.id)
+    );
+    
+    if (isMember) {
+      return res.status(400).json({
+        success: false,
+        message: 'Already a member of this community'
+      });
+    }
+    
+    // Join community
+    community.members.push({
+      user: req.user.id,
+      role: 'member'
+    });
+    
+    await community.save();
+    
+    res.json({
+      success: true,
+      message: 'Joined community successfully'
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ============================================
+// SOCKET.IO IMPLEMENTATION
+// ============================================
+
+// Store online users
+const onlineUsers = new Map();
+
+io.on('connection', (socket) => {
+  console.log(`New client connected: ${socket.id}`);
+  
+  // Handle user authentication and online status
+  socket.on('user_connected', async (userId) => {
+    try {
+      const user = await User.findById(userId);
+      if (user) {
+        // Update user status
+        user.status = 'online';
+        user.socketId = socket.id;
+        user.lastSeen = Date.now();
+        await user.save();
+        
+        // Store in online users map
+        onlineUsers.set(userId, socket.id);
+        
+        // Notify contacts
+        const contacts = await User.find({ '_id': { $in: user.contacts } });
+        contacts.forEach(contact => {
+          if (onlineUsers.has(contact._id.toString())) {
+            io.to(onlineUsers.get(contact._id.toString())).emit('contact_online', {
+              userId: user._id,
+              status: 'online'
+            });
+          }
+        });
+        
+        console.log(`User ${user.name} is now online`);
+      }
+    } catch (error) {
+      console.error('Error in user_connected:', error);
+    }
+  });
+  
+  // Handle typing indicator
+  socket.on('typing', (data) => {
+    const { receiverId, receiverType, groupId } = data;
+    
+    if (receiverType === 'user' && receiverId) {
+      const receiverSocketId = onlineUsers.get(receiverId);
+      if (receiverSocketId) {
+        io.to(receiverSocketId).emit('typing', {
+          senderId: socket.id,
+          isTyping: true
+        });
+      }
+    } else if (receiverType === 'group' && groupId) {
+      // Get group members and notify online ones
+      // This would need to query the database for group members
+    }
+  });
+  
+  // Handle message delivery status
+  socket.on('message_delivered', async (data) => {
+    try {
+      const { messageId, receiverId } = data;
+      
+      await Message.findByIdAndUpdate(messageId, {
+        $push: { readBy: { user: receiverId } }
+      });
+      
+      // Notify sender if online
+      const message = await Message.findById(messageId).populate('sender');
+      if (message && onlineUsers.has(message.sender._id.toString())) {
+        io.to(onlineUsers.get(message.sender._id.toString())).emit('message_read', {
+          messageId,
+          readBy: receiverId
+        });
+      }
+    } catch (error) {
+      console.error('Error in message_delivered:', error);
+    }
+  });
+  
+  // Handle disconnect
+  socket.on('disconnect', async () => {
+    try {
+      // Find user with this socket ID
+      const user = await User.findOne({ socketId: socket.id });
+      if (user) {
+        // Update user status
+        user.status = 'offline';
+        user.lastSeen = Date.now();
+        await user.save();
+        
+        // Remove from online users
+        onlineUsers.delete(user._id.toString());
+        
+        // Notify contacts
+        const contacts = await User.find({ '_id': { $in: user.contacts } });
+        contacts.forEach(contact => {
+          if (onlineUsers.has(contact._id.toString())) {
+            io.to(onlineUsers.get(contact._id.toString())).emit('contact_offline', {
+              userId: user._id,
+              status: 'offline',
+              lastSeen: user.lastSeen
+            });
+          }
+        });
+        
+        console.log(`User ${user.name} disconnected`);
+      }
+    } catch (error) {
+      console.error('Error in disconnect:', error);
+    }
+  });
+});
+
+// ============================================
+// DATABASE CONNECTION
+// ============================================
+
+const connectDB = async () => {
+  try {
+    await mongoose.connect(MONGO_URI, {
+      useNewUrlParser: true,
+      useUnifiedTopology: true,
+    });
+    console.log('✅ MongoDB Connected Successfully');
+  } catch (error) {
+    console.error('❌ MongoDB Connection Error:', error.message);
+    process.exit(1);
+  }
+};
+
+// ============================================
+// SEED INITIAL DATA (Optional)
+// ============================================
+
+const seedInitialData = async () => {
+  try {
+    // Check if admin user exists
+    const adminExists = await User.findOne({ email: 'admin@catchat.com' });
+    
+    if (!adminExists) {
+      // Create admin user
+      const adminUser = await User.create({
+        name: 'Admin User',
+        email: 'admin@catchat.com',
+        username: 'admin',
+        password: 'admin123',
+        role: 'admin',
+        status: 'online',
+        isVerified: true
+      });
+      
+      console.log('✅ Admin user created');
+      
+      // Create sample groups
+      const groups = await Group.create([
+        {
+          name: 'Cat Lovers Club',
+          description: 'For everyone who loves cats!',
+          type: 'public',
+          category: 'lifestyle',
+          admin: adminUser._id,
+          members: [{ user: adminUser._id, role: 'admin' }]
+        },
+        {
+          name: 'Tech Innovators',
+          description: 'Discussing the latest in technology and innovation',
+          type: 'public',
+          category: 'technology',
+          admin: adminUser._id,
+          members: [{ user: adminUser._id, role: 'admin' }]
+        }
+      ]);
+      
+      // Create sample community
+      const community = await Community.create({
+        name: 'Technology Enthusiasts',
+        description: 'Discussing the latest in technology',
+        category: 'technology',
+        creator: adminUser._id,
+        admins: [adminUser._id],
+        members: [{ user: adminUser._id, role: 'admin' }]
+      });
+      
+      console.log('✅ Sample data created');
+    }
+  } catch (error) {
+    console.error('❌ Error seeding data:', error.message);
+  }
+};
+
+// ============================================
+// ERROR HANDLING MIDDLEWARE
+// ============================================
+
+app.use(errorHandler);
+
+// 404 Handler
+app.use('*', (req, res) => {
+  res.status(404).json({
+    success: false,
+    message: `Route ${req.originalUrl} not found`
+  });
+});
+
+// ============================================
+// START SERVER
+// ============================================
+
+const startServer = async () => {
+  try {
+    // Connect to database
+    await connectDB();
+    
+    // Seed initial data
+    await seedInitialData();
+    
+    // Start server
+    server.listen(PORT, () => {
+      console.log(`
+        ============================================
+        🚀 CAT CHAT 2025 BACKEND SERVER
+        ============================================
+        📍 Environment: ${NODE_ENV}
+        🌐 Server URL: http://localhost:${PORT}
+        🔗 API Base URL: http://localhost:${PORT}/api
+        💬 WebSocket URL: ws://localhost:${PORT}
+        🗄️  MongoDB: ${MONGO_URI}
+        ============================================
+      `);
+    });
+  } catch (error) {
+    console.error('❌ Failed to start server:', error);
+    process.exit(1);
+  }
+};
+
+// Handle unhandled promise rejections
+process.on('unhandledRejection', (err) => {
+  console.error('Unhandled Promise Rejection:', err.message);
+  console.error(err.stack);
+  server.close(() => process.exit(1));
+});
+
+// Handle uncaught exceptions
+process.on('uncaughtException', (err) => {
+  console.error('Uncaught Exception:', err.message);
+  console.error(err.stack);
+  process.exit(1);
+});
+
+// Graceful shutdown
+process.on('SIGTERM', () => {
+  console.log('SIGTERM received. Shutting down gracefully...');
+  server.close(() => {
+    console.log('Process terminated');
+  });
+});
+
+// Start the server
+startServer();
+
+module.exports = { app, server };
